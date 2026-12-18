@@ -1,0 +1,34 @@
+{
+    "name": "phantom-load",
+    "version": "1.0.0",
+    "command_name": "phantom-load",
+    "extension_author": "Kazuma Matsumoto",
+    "original_author": "Kazuma Matsumoto",
+    "repo_url": "https://github.com/y637F9QQ2x/phantom-load",
+    "help": "Architecture-mismatch SEC_IMAGE code execution running x64 shellcode from MEM_IMAGE memory without VirtualProtect.",
+    "long_help": "Writes a minimal ARM64 PE stub containing x64 shellcode, loads it via NtCreateSection(SEC_IMAGE, PAGE_READONLY). The kernel applies PAGE_EXECUTE_READ from PE section characteristics without VirtualProtect, avoiding PROTECTEXECVM ETW-TI entirely. Mapped memory type is MEM_IMAGE.\n\nArguments:\n  mode       int   Reserved, pass 0\n  shellcode  file  Raw x64 shellcode (must be return-safe)\n\nUsage:\n  phantom-load 0 /path/to/shellcode.bin\n\nOutput: ok 0x<base_address> <shellcode_size>\n\nZero ETW-TI events. No VirtualProtect. No remote memory operations. x64 only.",
+    "entrypoint": "go",
+    "depends_on": "coff-loader",
+    "init": "",
+    "files": [
+        {
+            "os": "windows",
+            "arch": "amd64",
+            "path": "phantom_load.x64.o"
+        }
+    ],
+    "arguments": [
+        {
+            "name": "mode",
+            "desc": "Reserved, pass 0",
+            "type": "int",
+            "optional": false
+        },
+        {
+            "name": "shellcode",
+            "desc": "Raw x64 shellcode (must be return-safe)",
+            "type": "file",
+            "optional": false
+        }
+    ]
+}

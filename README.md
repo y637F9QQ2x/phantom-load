@@ -135,7 +135,7 @@ make clean
 
 ## Validation environment
 
-Windows 10.0 Build 29716 (Windows 11 Insider), HVCI enabled (audit
+Windows 10.0 Build 29728 (Windows 11 Insider Preview Dev), HVCI enabled (audit
 mode), VBS enabled, CI enabled + TESTSIGN.  Tested under both Admin1
 and lowpriv1 (standard user) with identical results.
 

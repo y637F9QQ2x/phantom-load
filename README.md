@@ -1,8 +1,8 @@
 # phantom-load
 
 Architecture-mismatch SEC_IMAGE code execution.  Runs x64 shellcode
-from MEM_IMAGE memory without any VirtualProtect call, avoiding
-PROTECTEXECVM ETW-TI events entirely.
+from MEM_IMAGE memory without any VirtualProtect call, so no
+PROTECTVM_LOCAL ETW-TI event is logged.
 
 ## Primitive
 
@@ -26,14 +26,18 @@ legitimate file-backed image memory in forensic tools.
 
 - ARM64 PE32+ passes `NtCreateSection(SEC_IMAGE)` validation on x64
   hosts despite architecture mismatch
-- PAGE_READONLY section creation bypasses CI unsigned-image check: CI
-  inspects MaximumProtection but not the per-page protections derived
-  from PE section characteristics (CI validation gap)
+- A SEC_IMAGE view takes its page protections from the PE section
+  characteristics, not from the PAGE_READONLY value passed as
+  SectionPageProtection.  This is not a CI bypass: the unsigned image
+  maps only because no signing requirement is in force (it reads
+  signing level 0, Unchecked), and PAGE_READONLY does not disable CI
 - Kernel applies .text section characteristics to grant
   PAGE_EXECUTE_READ without VirtualProtect
-- `PsCallImageNotifyRoutine` callbacks registered via the original
-  `PsSetLoadImageNotifyRoutine` (without Ex) may filter architecture-
-  mismatched images through PS_IMAGE_NOTIFY_CONFLICTING_ARCHITECTURE
+- `PsCallImageNotifyRoutines` does not call callbacks registered via
+  the original `PsSetLoadImageNotifyRoutine`, or via the `Ex` variant
+  without the PS_IMAGE_NOTIFY_CONFLICTING_ARCHITECTURE flag, for an
+  architecture-mismatched image; only callbacks registered with that
+  flag are called
 - Works identically as standard user (no elevation required)
 
 ## Usage
@@ -74,7 +78,7 @@ loading and argument parsing (loader quirk per cross-validation rule).
 
 | Event | Trigger | Notes |
 |-------|---------|-------|
-| None | NtCreateSection(SEC_IMAGE) | PAGE_READONLY does not trigger PROTECTEXECVM |
+| None | NtCreateSection(SEC_IMAGE) | ETW-TI has no section-creation event |
 | None | NtMapViewOfSection (self) | Local mapping, not cross-process |
 | None | Execution | No thread creation, no VirtualProtect |
 
@@ -97,7 +101,7 @@ loading and argument parsing (loader quirk per cross-validation rule).
 
 | Callback | Notes |
 |----------|-------|
-| PsCallImageNotifyRoutines | Fires for SEC_IMAGE mapping.  Callbacks without PS_IMAGE_NOTIFY_CONFLICTING_ARCHITECTURE flag may filter the ARM64 mismatch |
+| PsCallImageNotifyRoutines | Runs for the SEC_IMAGE mapping.  Only callbacks registered with the PS_IMAGE_NOTIFY_CONFLICTING_ARCHITECTURE flag are called for the ARM64 mismatch |
 | ObRegisterCallbacks | Not triggered (no cross-process handle opens) |
 
 ### Handle access masks used
@@ -119,7 +123,7 @@ indirect syscall.
 
 - ALLOCVM_REMOTE (no cross-process allocation)
 - WRITEVM_REMOTE (no cross-process write)
-- PROTECTEXECVM (no VirtualProtect -- key advantage)
+- PROTECTVM_LOCAL (no VirtualProtect -- key advantage)
 - SetContextThread (no thread context manipulation)
 - QueueApcThread (no APC injection)
 - CreateThread (no thread creation)
@@ -135,9 +139,9 @@ make clean
 
 ## Validation environment
 
-Windows 10.0 Build 29728 (Windows 11 Insider Preview Dev), HVCI enabled (audit
-mode), VBS enabled, CI enabled + TESTSIGN.  Tested under both Admin1
-and lowpriv1 (standard user) with identical results.
+Windows 11, Build 29716, HVCI enabled (audit mode), VBS enabled, CI
+enabled + TESTSIGN.  Tested under both an Administrator account and a
+standard user account with identical results.
 
 ## Disclaimer
 

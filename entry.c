@@ -1,7 +1,7 @@
 /*
  * phantom-load -- Architecture-mismatch SEC_IMAGE code execution.
  *
- * Novel primitive (VM-validated on Windows 11 Build 29728):
+ * Primitive (validated on Windows 11 Build 29716):
  *
  *   Writes a minimal ARM64 PE32+ stub with x64 shellcode in .text to
  *   a temp file, then loads it via NtCreateSection(SEC_IMAGE, PAGE_READONLY).
@@ -15,22 +15,27 @@
  *   - ARM64 PE32+ passes NtCreateSection(SEC_IMAGE) validation on x64
  *     hosts despite architecture mismatch
  *
- *   - PAGE_READONLY section creation bypasses CI unsigned-image check:
- *     CI inspects MaximumProtection but not the per-page protections
- *     derived from PE section characteristics (CI validation gap)
+ *   - A SEC_IMAGE view takes its page protections from the PE section
+ *     characteristics, not from the PAGE_READONLY value passed as
+ *     SectionPageProtection.  This is not a CI bypass: the unsigned
+ *     image maps only because no signing requirement is in force (it
+ *     reads signing level 0, Unchecked), and PAGE_READONLY does not
+ *     disable CI
  *
  *   - Kernel applies .text CNT_CODE|MEM_EXECUTE|MEM_READ characteristics
  *     to grant PAGE_EXECUTE_READ automatically -- no VirtualProtect
- *     call needed, no PROTECTEXECVM ETW-TI event
+ *     call needed, no PROTECTVM_LOCAL ETW-TI event
  *
  *   - MEM_IMAGE (0x1000000) memory type persists on the mapped view,
  *     appearing as legitimate file-backed image memory in forensics
  *
  *   - Works identically as standard user (no elevation required)
  *
- *   - PsCallImageNotifyRoutine callbacks registered via the original
- *     PsSetLoadImageNotifyRoutine (without Ex) may filter architecture-
- *     mismatched images through PS_IMAGE_NOTIFY_CONFLICTING_ARCHITECTURE
+ *   - PsCallImageNotifyRoutines does not call callbacks registered via
+ *     the original PsSetLoadImageNotifyRoutine, or via the Ex variant
+ *     without the PS_IMAGE_NOTIFY_CONFLICTING_ARCHITECTURE flag, for an
+ *     architecture-mismatched image; only callbacks registered with
+ *     that flag are called
  *
  * Args:
  *   1. int:    mode (reserved, pass 0)
@@ -450,9 +455,10 @@ void go(char *args, int len)
     /* ================================================================
      * Step 6: NtCreateSection(SEC_IMAGE, PAGE_READONLY)
      *
-     * PAGE_READONLY bypasses CI unsigned-image check: CI validates
-     * MaximumProtection at section creation but not the per-page
-     * protections derived from PE section characteristics.
+     * No signing policy is in force, so the kernel maps the unsigned
+     * image (signing level 0, Unchecked).  PAGE_READONLY passed as
+     * SectionPageProtection does not control the CI check and does not
+     * disable CI; this is not a CI bypass.
      *
      * ETW-TI: none from this call.
      * Kernel callback: PsCallImageNotifyRoutines fires.
@@ -479,7 +485,7 @@ void go(char *args, int len)
      *
      * Memory type: MEM_IMAGE (0x1000000).
      * .text protection: PAGE_EXECUTE_READ (from PE characteristics).
-     * No VirtualProtect needed: zero PROTECTEXECVM ETW-TI events.
+     * No VirtualProtect needed: no PROTECTVM_LOCAL ETW-TI event.
      *
      * ETW: Microsoft-Windows-Kernel-Process ImageLoad EventID 5 fires
      * with the full filename.  ETW does NOT filter by architecture.

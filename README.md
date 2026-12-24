@@ -46,19 +46,21 @@ legitimate file-backed image memory in forensic tools.
 phantom-load <mode:int> <shellcode:binary>
 ```
 
-**Arguments:**
+### Arguments
 
 | # | Type | Description |
 |---|------|-------------|
 | 1 | int | Mode (reserved, pass 0) |
 | 2 | binary | x64 shellcode (must be return-safe) |
 
-**Output on success:** `ok 0x<base_address> <shellcode_size>`
+### Output on success
+
+`ok 0x<base_address> <shellcode_size>`
 
 The BOF handles temp file creation, SEC_IMAGE loading, execution, and
 cleanup internally.  The temp file is deleted after execution.
 
-**Loader invocation:**
+### Loader invocation
 
 ```
 COFFLoader64.exe go phantom_load.x64.o <packed_hex_args>
@@ -123,7 +125,7 @@ indirect syscall.
 
 - ALLOCVM_REMOTE (no cross-process allocation)
 - WRITEVM_REMOTE (no cross-process write)
-- PROTECTVM_LOCAL (no VirtualProtect -- key advantage)
+- PROTECTVM_LOCAL (no VirtualProtect)
 - SetContextThread (no thread context manipulation)
 - QueueApcThread (no APC injection)
 - CreateThread (no thread creation)

@@ -1,7 +1,7 @@
 # phantom-load BOF -- Architecture-mismatch SEC_IMAGE code execution.
 
 NAME    := phantom_load
-COMMON  := ../common
+COMMON  := src/common
 
 CC_X64  := x86_64-w64-mingw32-gcc
 STRIP64 := objcopy --strip-unneeded --remove-section='.rdata$$zzz'
